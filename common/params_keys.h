@@ -215,6 +215,10 @@ inline static std::unordered_map<std::string, ParamKeyAttributes> keys = {
     {"BackupManager_RestoreVersion", {PERSISTENT, STRING}},
 
     // sunnypilot car specific params
+    {"BrakingDecelLimit", {PERSISTENT | BACKUP, INT, "120"}},
+    {"BrakingSmoothness", {PERSISTENT | BACKUP, INT, "200"}},
+    {"CurveResponsiveness", {PERSISTENT | BACKUP, INT, "100"}},
+    {"FollowGap", {PERSISTENT | BACKUP, INT, "145"}},
     {"HyundaiLongitudinalTuning", {PERSISTENT | BACKUP, INT, "0"}},
     {"SubaruStopAndGo", {PERSISTENT | BACKUP, BOOL, "0"}},
     {"SubaruStopAndGoManualParkingBrake", {PERSISTENT | BACKUP, BOOL, "0"}},

@@ -5,9 +5,12 @@ This file is part of sunnypilot and is licensed under the MIT License.
 See the LICENSE.md file in the root directory for more details.
 """
 
+import time
+
 from cereal import messaging, custom
 from opendbc.car import structs
 from openpilot.common.constants import CV
+from openpilot.common.params import Params
 from openpilot.selfdrive.car.cruise import V_CRUISE_MAX
 from openpilot.sunnypilot.selfdrive.controls.lib.dec.dec import DynamicExperimentalController
 from openpilot.sunnypilot.selfdrive.controls.lib.e2e_alerts_helper import E2EAlertsHelper
@@ -19,6 +22,9 @@ from openpilot.sunnypilot.models.helpers import get_active_bundle
 
 DecState = custom.LongitudinalPlanSP.DynamicExperimentalControl.DynamicExperimentalControlState
 LongitudinalPlanSource = custom.LongitudinalPlanSP.LongitudinalPlanSource
+
+
+PARAMS_UPDATE_PERIOD = 3.0  # seconds
 
 
 class LongitudinalPlannerSP:
@@ -33,8 +39,32 @@ class LongitudinalPlannerSP:
     self.source = LongitudinalPlanSource.cruise
     self.e2e_alerts_helper = E2EAlertsHelper()
 
+    # Rivian longitudinal tuning params
+    self._long_params = Params()
+    self._long_param_update_time: float = 0.0
+    self.t_follow = 1.45
+    self.jerk_factor = 1.0
+    self.cruise_min_accel = -1.2
+    self.a_change_cost = 200
+
     self.output_v_target = 0.
     self.output_a_target = 0.
+
+  def _read_longitudinal_params(self) -> None:
+    now = time.monotonic()
+    if now - self._long_param_update_time < PARAMS_UPDATE_PERIOD:
+      return
+    self._long_param_update_time = now
+
+    follow_gap = self._long_params.get("FollowGap", return_default=True)
+    self.t_follow = int(follow_gap) / 100.0
+    self.jerk_factor = 0.5 if self.t_follow < 1.25 else 1.0
+
+    braking_decel = self._long_params.get("BrakingDecelLimit", return_default=True)
+    self.cruise_min_accel = -int(braking_decel) / 100.0
+
+    braking_smoothness = self._long_params.get("BrakingSmoothness", return_default=True)
+    self.a_change_cost = int(braking_smoothness)
 
   def is_e2e(self, sm: messaging.SubMaster) -> bool:
     experimental_mode = sm['selfdriveState'].experimentalMode
@@ -75,6 +105,7 @@ class LongitudinalPlannerSP:
 
   def update(self, sm: messaging.SubMaster) -> None:
     self.events_sp.clear()
+    self._read_longitudinal_params()
     self.dec.update(sm)
     self.e2e_alerts_helper.update(sm, self.events_sp)
 

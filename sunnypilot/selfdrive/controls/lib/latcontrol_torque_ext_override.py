@@ -16,6 +16,10 @@ class LatControlTorqueExtOverride:
     self.torque_override_enabled = self.params.get_bool("TorqueParamsOverrideEnabled")
     self.frame = -1
 
+    # Curve responsiveness — independent frame counter (runs regardless of enforce_torque_control_toggle)
+    self.curve_frame = -1
+    self.curve_responsiveness = int(self.params.get("CurveResponsiveness", return_default=True)) / 100.0
+
   def update_override_torque_params(self, torque_params) -> bool:
     if not self.enforce_torque_control_toggle:
       return False
@@ -32,3 +36,20 @@ class LatControlTorqueExtOverride:
       return True
 
     return False
+
+  def update_curve_responsiveness(self, pid, base_kp_interp):
+    """Scale KP at highway speeds based on CurveResponsiveness param.
+    Runs independently of enforce_torque_control_toggle."""
+    self.curve_frame += 1
+    if self.curve_frame % 300 == 0:
+      self.curve_responsiveness = int(self.params.get("CurveResponsiveness", return_default=True)) / 100.0
+
+    if self.curve_responsiveness == 1.0:
+      return
+
+    # Scale KP values at indices 4-8 (speeds >= 5 m/s) — highway speeds
+    # Low-speed entries (indices 0-3, speeds 1-3 m/s) remain unchanged
+    scaled_kp = list(base_kp_interp)
+    for i in range(4, len(scaled_kp)):
+      scaled_kp[i] = base_kp_interp[i] * self.curve_responsiveness
+    pid.kp[1] = scaled_kp

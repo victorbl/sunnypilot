@@ -34,6 +34,10 @@ class ControlsExt(ModelStateBase):
     self.sm_services_ext = ['radarState', 'selfdriveStateSP']
     self.pm_services_ext = ['carControlSP']
 
+    # Rivian tuning params cached for controlsd
+    self.follow_gap = int(params.get("FollowGap", return_default=True))
+    self.max_lateral_jerk = 5.0
+
   def initialize_lateral_control(self, lac, CI, dt):
     enforce_torque_control = self.params.get_bool("EnforceTorqueControl")
     torque_versions = self.params.get("TorqueControlTune")
@@ -51,6 +55,12 @@ class ControlsExt(ModelStateBase):
 
       if self.CP.lateralTuning.which() == 'torque':
         self.lat_delay = get_lat_delay(self.params, sm["liveDelay"].lateralDelay)
+
+      # Rivian tuning params
+      self.follow_gap = int(self.params.get("FollowGap", return_default=True))
+      from openpilot.selfdrive.controls.lib.drive_helpers import MAX_LATERAL_JERK
+      curve_resp = int(self.params.get("CurveResponsiveness", return_default=True))
+      self.max_lateral_jerk = MAX_LATERAL_JERK * (curve_resp / 100.0)
 
       self._param_update_time = time.monotonic()
 
